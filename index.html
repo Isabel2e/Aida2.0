@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Feliz cumpleaños Aida</title>
+  <style>
+    :root{
+      --bg:#ffd6e8;
+      --paper:#fffef8;
+    }
+    html,body{height:100%;}
+    body{
+      margin:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background: var(--bg);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      -webkit-font-smoothing:antialiased;
+      overflow:hidden;
+    }
+
+    .scene{
+      width:360px;
+      max-width:90vw;
+      position:relative;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+    }
+
+    .envelope{
+      width:140px;
+      height:140px;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+      z-index:3;
+      transition: transform 700ms ease, opacity 500ms ease;
+    }
+    .envelope img{
+      width:100%;
+      height:100%;
+      object-fit:contain;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));
+    }
+
+    .paper{
+      position:absolute;
+      top:100%;
+      left:50%;
+      transform: translate(-50%,0);
+      width:260px;
+      background:var(--paper);
+      border-radius:12px;
+      padding:28px 18px;
+      box-shadow:0 8px 30px rgba(0,0,0,0.18);
+      text-align:center;
+      opacity:0;
+      z-index:2;
+      transition: transform 700ms cubic-bezier(.2,.9,.25,1.2), opacity 700ms ease;
+      cursor:pointer;
+    }
+
+    .envelope.open{
+      transform: translateY(160px);
+      opacity:0;
+    }
+
+    .envelope.open + .paper{
+      transform: translate(-50%,-260px);
+      opacity:1;
+    }
+
+    .card-title{font-size:20px;font-weight:800;color:#d94b7a;margin:8px 0 4px;}
+    .card-msg{font-size:16px;color:#333;line-height:1.25;margin-top:6px;}
+
+    canvas.particles{
+      position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:1;
+    }
+
+    .hint{margin-top:20px; font-size:13px;color:#666}
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <div class="envelope" id="envelope" aria-label="Sobre sorpresa" role="button" tabindex="0">
+      <img src="https://cdn-icons-png.flaticon.com/512/561/561127.png" alt="Sobre"/>
+    </div>
+    <div class="paper" id="paper">
+      <div class="card-title">Feliz cumpleaños Aida</div>
+      <div class="card-msg">Que tu día esté lleno de amor, risas y momentos inolvidables. 🎉💕</div>
+    </div>
+    <canvas class="particles" id="particles"></canvas>
+    <div class="hint">Toca el sobre para abrir 🌸</div>
+  </div>
+
+  <script>
+    const envelope = document.getElementById('envelope');
+    const paper = document.getElementById('paper');
+    const canvas = document.getElementById('particles');
+    const ctx = canvas.getContext('2d');
+    let W, H;
+
+    function resize(){
+      W = canvas.width = window.innerWidth * devicePixelRatio;
+      H = canvas.height = window.innerHeight * devicePixelRatio;
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.scale(devicePixelRatio, devicePixelRatio);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    class Particle{
+      constructor(x,y,opts){
+        this.x = x; this.y = y;
+        this.vx = (Math.random()-0.5) * (opts.vxRange||6);
+        this.vy = - (Math.random()* (opts.vyRange||8)) - 2;
+        this.size = opts.size || (6 + Math.random()*8);
+        this.life = opts.life || (60 + Math.random()*40);
+        this.age = 0;
+        this.type = opts.type || 'confetti';
+        this.color = opts.color || (['#ff6b6b','#ffd166','#6bf2c1','#7a5cff','#ffc2e6'][Math.floor(Math.random()*5)]);
+        this.rotation = Math.random()*Math.PI*2;
+        this.rotationSpeed = (Math.random()-0.5)*0.3;
+      }
+      update(){
+        this.vy += 0.15;
+        this.x += this.vx;
+        this.y += this.vy;
+        this.rotation += this.rotationSpeed;
+        this.age++;
+      }
+      draw(ctx){
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation);
+        if(this.type==='confetti'){
+          ctx.fillStyle = this.color;
+          ctx.fillRect(-this.size/2, -this.size/2, this.size, this.size*1.6);
+        } else {
+          ctx.font = (this.size+8) + 'px serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🌸', 0, 0);
+        }
+        ctx.restore();
+      }
+      dead(){
+        return this.age > this.life || this.y > H+40;
+      }
+    }
+
+    let particles = [];
+    let animId = null;
+
+    function spawnBurst(count, centerX, centerY){
+      for(let i=0;i<count;i++){
+        const type = Math.random() < 0.25 ? 'flower' : 'confetti';
+        const p = new Particle(centerX, centerY, {
+          vxRange: 12, vyRange: 14, size: type==='flower'?18:6+(Math.random()*10), life: 100 + Math.random()*80, type, color: null
+        });
+        particles.push(p);
+      }
+      if(!animId) animId = requestAnimationFrame(loop);
+    }
+
+    function loop(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      particles.forEach(p=>{ p.update(); p.draw(ctx); });
+      particles = particles.filter(p=>!p.dead());
+      if(particles.length>0){
+        animId = requestAnimationFrame(loop);
+      } else {
+        cancelAnimationFrame(animId); animId = null;
+      }
+    }
+
+    let opened = false;
+    function openEnvelope(){
+      opened = true;
+      envelope.classList.add('open');
+      spawnBurst(100, window.innerWidth/2, window.innerHeight/2);
+    }
+
+    function closeEnvelope(){
+      opened = false;
+      envelope.classList.remove('open');
+      paper.style.opacity = 0;
+      paper.style.transform = 'translate(-50%,0)';
+    }
+
+    function toggleEnvelope(){
+      if(opened){
+        closeEnvelope();
+      } else {
+        openEnvelope();
+      }
+    }
+
+    envelope.addEventListener('click', toggleEnvelope);
+    envelope.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') toggleEnvelope(); });
+    envelope.addEventListener('touchstart', (e)=>{ e.preventDefault(); toggleEnvelope(); });
+
+    // Nuevo: cerrar con click en la tarjeta
+    paper.addEventListener('click', closeEnvelope);
+  </script>
+</body>
+</html>
